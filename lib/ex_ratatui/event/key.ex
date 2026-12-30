@@ -42,14 +42,17 @@ defmodule ExRatatui.Event.Key do
   | `"pause"` | Pause |
   | `"menu"` | Menu / Context |
   | `"keypad_begin"` | Keypad Begin (numpad 5) |
+  | `"keypad_"` + the key's code: `"keypad_enter"`, `"keypad_7"`, `"keypad_+"`, `"keypad_/"` … | Keys of the numeric keypad, where the terminal reports the keypad |
   | `"shift_l"` / `"shift_r"`, `"ctrl_l"` / `"ctrl_r"`, `"alt_l"` / `"alt_r"`, `"super_l"` / `"super_r"`, `"hyper_l"` / `"hyper_r"`, `"meta_l"` / `"meta_r"` | A modifier pressed on its own, by side of the keyboard |
   | `"iso_level3_shift"`, `"iso_level5_shift"` | AltGr / ISO level-5 shift pressed on its own |
 
-  A modifier pressed on its own arrives as its own event only where the
-  terminal reports it: with `keyboard_enhancement: true` on a terminal with the
-  kitty keyboard protocol. Windows consoles never deliver bare modifier
-  presses — read them from the `modifiers` of the key that follows instead,
-  which also carries no side.
+  A modifier pressed on its own arrives as its own event where the terminal
+  reports it: with `keyboard_enhancement: true` on a terminal with the kitty
+  keyboard protocol, and on Windows consoles — which need a crossterm that
+  reports them; the 0.29 release on crates.io does not. Elsewhere read the
+  modifier from the `modifiers` of the key that follows, which carries no side.
+  The same terminals report the keys of the numeric keypad with the
+  `"keypad_"` prefix; elsewhere those keys read like their main-row twins.
 
   ## Examples
 

@@ -1,8 +1,8 @@
 use std::time::Duration;
 
 use crossterm::event::{
-    self, Event, KeyCode, KeyEvent, KeyEventKind, KeyModifiers, ModifierKeyCode, MouseButton,
-    MouseEvent, MouseEventKind,
+    self, Event, KeyCode, KeyEvent, KeyEventKind, KeyEventState, KeyModifiers, ModifierKeyCode,
+    MouseButton, MouseEvent, MouseEventKind,
 };
 use rustler::Error;
 
@@ -36,11 +36,11 @@ fn poll_event(timeout_ms: u64) -> Result<Option<NifEvent>, Error> {
     let event = event::read().map_err(|e| Error::Term(Box::new(format!("{e}"))))?;
 
     match event {
-        // With the kitty keyboard protocol on, pressing and releasing Shift,
-        // Ctrl & co arrive as keys of their own; they are converted like any
-        // other key, so an app sees a modifier held on its own and which side
-        // of the keyboard it is on — neither is in the modifiers of the key
-        // that follows.
+        // Pressing and releasing Shift, Ctrl & co on their own arrive as keys
+        // of their own (kitty keyboard protocol; Windows consoles with a
+        // crossterm that reports them) and are converted like any other key,
+        // so an app sees which modifier is held and on which side of the
+        // keyboard — neither is in the modifiers of the key that follows.
         Event::Key(key_event) => Ok(Some(convert_key_event(key_event))),
         Event::Mouse(mouse_event) => Ok(Some(convert_mouse_event(mouse_event))),
         Event::Resize(width, height) => Ok(Some(NifEvent::Resize(width, height))),
@@ -51,7 +51,18 @@ fn poll_event(timeout_ms: u64) -> Result<Option<NifEvent>, Error> {
 }
 
 fn convert_key_event(event: KeyEvent) -> NifEvent {
-    let code = convert_key_code(event.code);
+    // Keys of the numeric keypad read like their main-row twins (`Char('7')`,
+    // `Enter`); only the terminal's keypad state tells them apart, so it is
+    // kept in the code.
+    let code = if event.state.contains(KeyEventState::KEYPAD) {
+        match convert_key_code(event.code) {
+            keypad if keypad.starts_with("keypad_") => keypad,
+            code => format!("keypad_{code}"),
+        }
+    } else {
+        convert_key_code(event.code)
+    };
+
     let modifiers = convert_modifiers(shift_for_uppercase(event.code, event.modifiers));
     let kind = match event.kind {
         KeyEventKind::Press => "press",
@@ -213,6 +224,39 @@ mod tests {
                 }
                 _ => panic!("expected Key"),
             }
+        }
+    }
+
+    #[test]
+    fn test_keypad_keys_are_prefixed() {
+        for (code, name) in [
+            (KeyCode::Char('7'), "keypad_7"),
+            (KeyCode::Enter, "keypad_enter"),
+            (KeyCode::Char('/'), "keypad_/"),
+            // Already named for the keypad.
+            (KeyCode::KeypadBegin, "keypad_begin"),
+        ] {
+            let event = KeyEvent::new_with_kind_and_state(
+                code,
+                KeyModifiers::NONE,
+                KeyEventKind::Press,
+                KeyEventState::KEYPAD,
+            );
+            match convert_key_event(event) {
+                NifEvent::Key(code, _, _) => assert_eq!(code, name),
+                _ => panic!("expected Key"),
+            }
+        }
+
+        let event = KeyEvent::new_with_kind_and_state(
+            KeyCode::Char('7'),
+            KeyModifiers::NONE,
+            KeyEventKind::Press,
+            KeyEventState::empty(),
+        );
+        match convert_key_event(event) {
+            NifEvent::Key(code, _, _) => assert_eq!(code, "7"),
+            _ => panic!("expected Key"),
         }
     }
 
