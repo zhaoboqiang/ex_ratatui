@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Fixed
+
+- **Arrows, function keys and Ctrl+C work in Windows consoles that have virtual-terminal input on.** With `ENABLE_VIRTUAL_TERMINAL_INPUT` set on the console input buffer — the BEAM's own tty driver leaves it on — the console delivers `ESC [ A` one character at a time instead of synthesizing key records, and crossterm turned arrows into `[` + `A`, F-keys into stray letters and Ctrl+C into nothing. `init_terminal` now clears the flag before entering raw mode and `restore_terminal` (and the resource's `Drop`) put the original mode back. No console (redirected stdin, CI) is a no-op.
+
+- **A modifier pressed on its own is an event.** With `keyboard_enhancement: true` on a kitty-protocol terminal, pressing Shift, Ctrl, Alt, Super, Hyper or Meta on its own was dropped by `poll_event/1` (which returned `nil` as if the timeout had elapsed). It now arrives as `%Event.Key{}` with `"shift_l"` / `"shift_r"`, `"ctrl_l"` / `"ctrl_r"`, `"alt_l"` / `"alt_r"`, `"super_l"` / `"super_r"`, `"hyper_l"` / `"hyper_r"`, `"meta_l"` / `"meta_r"` (and `"iso_level3_shift"`, `"iso_level5_shift"`), with `kind: "press"` and `"release"` — the side of the keyboard is the part the `modifiers` of the following key cannot tell. Windows consoles still never deliver bare modifier presses — crossterm filters them there.
+
 ### Changed
 
 - **Erlang/OTP 26 is no longer tested.** OTP 26 is end-of-life and gets no security fixes, so the supported range is now OTP 27 – 29 and CI runs Elixir 1.17 on OTP 27. The NIF 2.16 build still ships, so nothing changes for an app still on OTP 26.

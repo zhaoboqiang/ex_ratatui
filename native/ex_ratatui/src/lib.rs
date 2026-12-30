@@ -17,5 +17,6 @@ mod text;
 mod text_input;
 mod textarea;
 mod widgets;
+mod windows_console;
 
 rustler::init!("Elixir.ExRatatui.Native");

@@ -24,6 +24,15 @@ syntect = "5"
 render3d = { path = "vendor/render3d", default-features = false }
 ratatui-3d = { path = "vendor/ratatui-3d", default-features = false }
 
+# Console input-mode handling for `windows_console.rs` (VT-input flag).
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.59", features = [
+    "Win32_Foundation",
+    "Win32_Security",
+    "Win32_Storage_FileSystem",
+    "Win32_System_Console",
+] }
+
 [build-dependencies]
 cc = "1"
 

@@ -49,6 +49,10 @@ pub struct TerminalResource {
     // Set once `terminal_enable_keyboard_enhancement/1` has pushed the kitty
     // keyboard flags, so restoring the terminal pops them again.
     keyboard_enhanced: AtomicBool,
+    // The Windows console input mode as found before entering raw mode, with
+    // `ENABLE_VIRTUAL_TERMINAL_INPUT` cleared for the session. `None` when
+    // there is no console to adjust. See `windows_console`.
+    saved_console_mode: Option<u32>,
 }
 
 impl TerminalResource {
@@ -98,6 +102,7 @@ impl Drop for TerminalResource {
             if let Some(AnyTerminal::Crossterm(_)) = guard.take() {
                 reset_mouse_pointer(&POINTER_OVERRIDDEN, &mut std::io::stdout().lock());
                 pop_keyboard_enhancement(self);
+                crate::windows_console::restore_console_mode(self.saved_console_mode);
                 let _ = std::io::stdout().execute(DisableMouseCapture);
                 let _ = std::io::stdout().execute(DisableFocusChange);
                 let _ = std::io::stdout().execute(DisableBracketedPaste);
@@ -135,10 +140,18 @@ fn init_terminal(
     focus_events: bool,
     mouse_capture: bool,
 ) -> Result<ResourceArc<TerminalResource>, Error> {
-    terminal::enable_raw_mode().map_err(|e| Error::Term(Box::new(format!("{e}"))))?;
+    // Before raw mode: with VT input on, the console hands crossterm escape
+    // sequences byte by byte instead of key records (see `windows_console`).
+    let saved_console_mode = crate::windows_console::clear_virtual_terminal_input();
+
+    terminal::enable_raw_mode().map_err(|e| {
+        crate::windows_console::restore_console_mode(saved_console_mode);
+        Error::Term(Box::new(format!("{e}")))
+    })?;
 
     if let Err(e) = std::io::stdout().execute(EnterAlternateScreen) {
         let _ = terminal::disable_raw_mode();
+        crate::windows_console::restore_console_mode(saved_console_mode);
         return Err(Error::Term(Box::new(format!("{e}"))));
     }
 
@@ -181,6 +194,7 @@ fn init_terminal(
             let _ = std::io::stdout().execute(DisableBracketedPaste);
             let _ = std::io::stdout().execute(LeaveAlternateScreen);
             let _ = terminal::disable_raw_mode();
+            crate::windows_console::restore_console_mode(saved_console_mode);
             return Err(Error::Term(Box::new(format!("{e}"))));
         }
     };
@@ -192,6 +206,7 @@ fn init_terminal(
         local_probe: Mutex::new(None),
         cell_tracker: Mutex::new(None),
         keyboard_enhanced: AtomicBool::new(false),
+        saved_console_mode,
     }))
 }
 
@@ -206,6 +221,9 @@ fn restore_terminal(resource: ResourceArc<TerminalResource>) -> Result<Atom, Err
         Some(AnyTerminal::Crossterm(_)) => {
             reset_mouse_pointer(&POINTER_OVERRIDDEN, &mut std::io::stdout().lock());
             pop_keyboard_enhancement(&resource);
+            // Before the fallible raw-mode exit below, so the input mode is
+            // restored even when that fails.
+            crate::windows_console::restore_console_mode(resource.saved_console_mode);
             let _ = std::io::stdout().execute(DisableMouseCapture);
             let _ = std::io::stdout().execute(DisableFocusChange);
             let _ = std::io::stdout().execute(DisableBracketedPaste);
@@ -341,6 +359,7 @@ fn init_test_terminal(width: u16, height: u16) -> Result<ResourceArc<TerminalRes
         local_probe: Mutex::new(None),
         cell_tracker: Mutex::new(None),
         keyboard_enhanced: AtomicBool::new(false),
+        saved_console_mode: None,
     }))
 }
 

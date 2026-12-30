@@ -1,8 +1,8 @@
 use std::time::Duration;
 
 use crossterm::event::{
-    self, Event, KeyCode, KeyEvent, KeyEventKind, KeyModifiers, MouseButton, MouseEvent,
-    MouseEventKind,
+    self, Event, KeyCode, KeyEvent, KeyEventKind, KeyModifiers, ModifierKeyCode, MouseButton,
+    MouseEvent, MouseEventKind,
 };
 use rustler::Error;
 
@@ -37,12 +37,10 @@ fn poll_event(timeout_ms: u64) -> Result<Option<NifEvent>, Error> {
 
     match event {
         // With the kitty keyboard protocol on, pressing and releasing Shift,
-        // Ctrl & co. arrive as keys of their own. They carry nothing an app
-        // can't read from the modifiers of the key that follows.
-        Event::Key(KeyEvent {
-            code: KeyCode::Modifier(_),
-            ..
-        }) => Ok(None),
+        // Ctrl & co arrive as keys of their own; they are converted like any
+        // other key, so an app sees a modifier held on its own and which side
+        // of the keyboard it is on — neither is in the modifiers of the key
+        // that follows.
         Event::Key(key_event) => Ok(Some(convert_key_event(key_event))),
         Event::Mouse(mouse_event) => Ok(Some(convert_mouse_event(mouse_event))),
         Event::Resize(width, height) => Ok(Some(NifEvent::Resize(width, height))),
@@ -101,7 +99,29 @@ fn convert_key_code(code: KeyCode) -> String {
         KeyCode::Menu => "menu".into(),
         KeyCode::KeypadBegin => "keypad_begin".into(),
         KeyCode::Null => "null".into(),
+        KeyCode::Modifier(modifier) => convert_modifier_key_code(modifier),
         _ => "unknown".into(),
+    }
+}
+
+/// A modifier pressed on its own (kitty keyboard protocol), named after the
+/// `modifiers` entry of the key that follows it plus the side of the keyboard.
+fn convert_modifier_key_code(code: ModifierKeyCode) -> String {
+    match code {
+        ModifierKeyCode::LeftShift => "shift_l".into(),
+        ModifierKeyCode::RightShift => "shift_r".into(),
+        ModifierKeyCode::LeftControl => "ctrl_l".into(),
+        ModifierKeyCode::RightControl => "ctrl_r".into(),
+        ModifierKeyCode::LeftAlt => "alt_l".into(),
+        ModifierKeyCode::RightAlt => "alt_r".into(),
+        ModifierKeyCode::LeftSuper => "super_l".into(),
+        ModifierKeyCode::RightSuper => "super_r".into(),
+        ModifierKeyCode::LeftHyper => "hyper_l".into(),
+        ModifierKeyCode::RightHyper => "hyper_r".into(),
+        ModifierKeyCode::LeftMeta => "meta_l".into(),
+        ModifierKeyCode::RightMeta => "meta_r".into(),
+        ModifierKeyCode::IsoLevel3Shift => "iso_level3_shift".into(),
+        ModifierKeyCode::IsoLevel5Shift => "iso_level5_shift".into(),
     }
 }
 
@@ -188,6 +208,40 @@ mod tests {
             match convert_key_event(event) {
                 NifEvent::Key(code, mods, kind) => {
                     assert_eq!(code, "L");
+                    assert_eq!(mods, vec!["shift".to_string()]);
+                    assert_eq!(kind, "release");
+                }
+                _ => panic!("expected Key"),
+            }
+        }
+    }
+
+    #[test]
+    fn test_modifier_keys_are_named_with_their_side() {
+        for (code, name) in [
+            (ModifierKeyCode::LeftShift, "shift_l"),
+            (ModifierKeyCode::RightShift, "shift_r"),
+            (ModifierKeyCode::LeftControl, "ctrl_l"),
+            (ModifierKeyCode::RightControl, "ctrl_r"),
+            (ModifierKeyCode::LeftAlt, "alt_l"),
+            (ModifierKeyCode::RightAlt, "alt_r"),
+            (ModifierKeyCode::LeftSuper, "super_l"),
+            (ModifierKeyCode::RightSuper, "super_r"),
+            (ModifierKeyCode::LeftHyper, "hyper_l"),
+            (ModifierKeyCode::RightHyper, "hyper_r"),
+            (ModifierKeyCode::LeftMeta, "meta_l"),
+            (ModifierKeyCode::RightMeta, "meta_r"),
+            (ModifierKeyCode::IsoLevel3Shift, "iso_level3_shift"),
+            (ModifierKeyCode::IsoLevel5Shift, "iso_level5_shift"),
+        ] {
+            let event = make_key(
+                KeyCode::Modifier(code),
+                KeyModifiers::SHIFT,
+                KeyEventKind::Release,
+            );
+            match convert_key_event(event) {
+                NifEvent::Key(code, mods, kind) => {
+                    assert_eq!(code, name);
                     assert_eq!(mods, vec!["shift".to_string()]);
                     assert_eq!(kind, "release");
                 }
