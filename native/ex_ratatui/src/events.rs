@@ -47,6 +47,9 @@ fn poll_event(timeout_ms: u64) -> Result<Option<NifEvent>, Error> {
         Event::Paste(content) => Ok(Some(NifEvent::Paste(content))),
         Event::FocusGained => Ok(Some(NifEvent::FocusGained)),
         Event::FocusLost => Ok(Some(NifEvent::FocusLost)),
+        // crossterm's `Event` is non-exhaustive: a variant this NIF does not
+        // know is dropped rather than misreported.
+        _ => Ok(None),
     }
 }
 
@@ -133,6 +136,7 @@ fn convert_modifier_key_code(code: ModifierKeyCode) -> String {
         ModifierKeyCode::RightMeta => "meta_r".into(),
         ModifierKeyCode::IsoLevel3Shift => "iso_level3_shift".into(),
         ModifierKeyCode::IsoLevel5Shift => "iso_level5_shift".into(),
+        _ => "unknown".into(),
     }
 }
 
@@ -146,6 +150,7 @@ fn convert_mouse_event(event: MouseEvent) -> NifEvent {
         MouseEventKind::ScrollUp => ("scroll_up", String::new()),
         MouseEventKind::ScrollLeft => ("scroll_left", String::new()),
         MouseEventKind::ScrollRight => ("scroll_right", String::new()),
+        _ => ("unknown", String::new()),
     };
 
     let modifiers = convert_modifiers(event.modifiers);
@@ -158,6 +163,7 @@ fn convert_mouse_button(button: MouseButton) -> String {
         MouseButton::Left => "left".into(),
         MouseButton::Right => "right".into(),
         MouseButton::Middle => "middle".into(),
+        _ => "unknown".into(),
     }
 }
 
@@ -190,12 +196,7 @@ mod tests {
     use crossterm::event::KeyEventState;
 
     fn make_key(code: KeyCode, modifiers: KeyModifiers, kind: KeyEventKind) -> KeyEvent {
-        KeyEvent {
-            code,
-            modifiers,
-            kind,
-            state: KeyEventState::NONE,
-        }
+        KeyEvent::new_with_kind_and_state(code, modifiers, kind, KeyEventState::NONE)
     }
 
     #[test]
@@ -374,12 +375,12 @@ mod tests {
 
     #[test]
     fn test_convert_mouse_down() {
-        let event = MouseEvent {
-            kind: MouseEventKind::Down(MouseButton::Left),
-            column: 10,
-            row: 20,
-            modifiers: KeyModifiers::NONE,
-        };
+        let event = MouseEvent::new(
+            MouseEventKind::Down(MouseButton::Left),
+            10,
+            20,
+            KeyModifiers::NONE,
+        );
         match convert_mouse_event(event) {
             NifEvent::Mouse(kind, button, x, y, mods) => {
                 assert_eq!(kind, "down");
@@ -394,12 +395,7 @@ mod tests {
 
     #[test]
     fn test_convert_mouse_scroll() {
-        let event = MouseEvent {
-            kind: MouseEventKind::ScrollUp,
-            column: 5,
-            row: 3,
-            modifiers: KeyModifiers::NONE,
-        };
+        let event = MouseEvent::new(MouseEventKind::ScrollUp, 5, 3, KeyModifiers::NONE);
         match convert_mouse_event(event) {
             NifEvent::Mouse(kind, button, _, _, _) => {
                 assert_eq!(kind, "scroll_up");
@@ -411,12 +407,12 @@ mod tests {
 
     #[test]
     fn test_convert_mouse_with_modifiers() {
-        let event = MouseEvent {
-            kind: MouseEventKind::Down(MouseButton::Right),
-            column: 0,
-            row: 0,
-            modifiers: KeyModifiers::ALT,
-        };
+        let event = MouseEvent::new(
+            MouseEventKind::Down(MouseButton::Right),
+            0,
+            0,
+            KeyModifiers::ALT,
+        );
         match convert_mouse_event(event) {
             NifEvent::Mouse(_, button, _, _, mods) => {
                 assert_eq!(button, "right");
