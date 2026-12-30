@@ -2,7 +2,9 @@ use ratatui::buffer::Buffer;
 use ratatui::layout::{Constraint, Rect};
 use ratatui::style::Style;
 use ratatui::text::Line;
-use ratatui::widgets::{Cell, HighlightSpacing, Row, StatefulWidget, Table, TableState, Widget};
+use ratatui::widgets::{
+    Cell, Row, StatefulWidget, Table, TableHighlightSpacing, TableState, Widget,
+};
 
 use crate::widgets::block::BlockData;
 
@@ -19,7 +21,7 @@ pub struct TableData {
     pub header_style: Option<Style>,
     pub footer_style: Option<Style>,
     pub highlight_symbol: Option<String>,
-    pub highlight_spacing: HighlightSpacing,
+    pub highlight_spacing: TableHighlightSpacing,
     pub selected: Option<usize>,
     pub selected_column: Option<usize>,
     pub column_spacing: u16,
@@ -40,7 +42,7 @@ impl Default for TableData {
             header_style: None,
             footer_style: None,
             highlight_symbol: None,
-            highlight_spacing: HighlightSpacing::default(),
+            highlight_spacing: TableHighlightSpacing::default(),
             selected: None,
             selected_column: None,
             column_spacing: 1,
@@ -118,11 +120,11 @@ pub fn render(buf: &mut Buffer, data: &TableData, area: Rect) {
     }
 }
 
-pub fn parse_highlight_spacing(s: &str) -> Result<HighlightSpacing, rustler::Error> {
+pub fn parse_highlight_spacing(s: &str) -> Result<TableHighlightSpacing, rustler::Error> {
     match s {
-        "always" => Ok(HighlightSpacing::Always),
-        "when_selected" => Ok(HighlightSpacing::WhenSelected),
-        "never" => Ok(HighlightSpacing::Never),
+        "always" => Ok(TableHighlightSpacing::Always),
+        "when_selected" => Ok(TableHighlightSpacing::WhenSelected),
+        "never" => Ok(TableHighlightSpacing::Never),
         other => Err(rustler::Error::Term(Box::new(format!(
             "unknown highlight_spacing: {other}"
         )))),
@@ -312,7 +314,7 @@ mod tests {
             rows: vec![vec![Line::from("only")]],
             widths: vec![Constraint::Length(10)],
             highlight_symbol: Some(">> ".to_string()),
-            highlight_spacing: HighlightSpacing::Always,
+            highlight_spacing: TableHighlightSpacing::Always,
             ..Default::default()
         };
 
@@ -330,15 +332,15 @@ mod tests {
     fn test_parse_highlight_spacing() {
         assert!(matches!(
             parse_highlight_spacing("always"),
-            Ok(HighlightSpacing::Always)
+            Ok(TableHighlightSpacing::Always)
         ));
         assert!(matches!(
             parse_highlight_spacing("when_selected"),
-            Ok(HighlightSpacing::WhenSelected)
+            Ok(TableHighlightSpacing::WhenSelected)
         ));
         assert!(matches!(
             parse_highlight_spacing("never"),
-            Ok(HighlightSpacing::Never)
+            Ok(TableHighlightSpacing::Never)
         ));
         assert!(parse_highlight_spacing("sometimes").is_err());
     }

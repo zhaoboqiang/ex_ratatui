@@ -3,9 +3,9 @@ use ratatui::layout::Rect;
 use ratatui::style::Style;
 use ratatui::widgets::calendar::{CalendarEventStore, Monthly};
 use ratatui::widgets::Widget;
-use time::{Date, Month};
 
 use crate::widgets::block::BlockData;
+use jiff::civil::Date;
 
 pub struct CalendarData {
     pub display_date: Date,
@@ -17,20 +17,25 @@ pub struct CalendarData {
     pub block: Option<BlockData>,
 }
 
+/// A calendar date from its year, month (1..12) and day of month.
 pub fn parse_date(year: i32, month: u8, day: u8) -> Result<Date, rustler::Error> {
-    let month = Month::try_from(month).map_err(|_| {
-        crate::decode::invalid_field(
-            "calendar",
-            "month",
-            &format!("invalid month '{month}' (expected 1..12)"),
-        )
-    })?;
-
-    Date::from_calendar_date(year, month, day).map_err(|err| {
+    let invalid = || {
         crate::decode::invalid_field(
             "calendar",
             "display_date",
-            &format!("invalid date {year}-{month:?}-{day}: {err}"),
+            &format!("invalid date {year}-{month}-{day}"),
+        )
+    };
+    let (Ok(year), Ok(month), Ok(day)) =
+        (i16::try_from(year), i8::try_from(month), i8::try_from(day))
+    else {
+        return Err(invalid());
+    };
+    Date::new(year, month, day).map_err(|err| {
+        crate::decode::invalid_field(
+            "calendar",
+            "display_date",
+            &format!("invalid date {year}-{month}-{day}: {err}"),
         )
     })
 }
@@ -68,11 +73,10 @@ mod tests {
     use crate::test_utils::helpers::buffer_to_string;
     use ratatui::backend::TestBackend;
     use ratatui::Terminal;
-    use time::Month;
 
-    fn base(year: i32, month: Month, day: u8) -> CalendarData {
+    fn base(year: i16, month: i8, day: i8) -> CalendarData {
         CalendarData {
-            display_date: Date::from_calendar_date(year, month, day).unwrap(),
+            display_date: Date::constant(year, month, day),
             events: vec![],
             default_style: Style::default(),
             show_month_header: None,
@@ -93,7 +97,7 @@ mod tests {
 
     #[test]
     fn renders_basic_month() {
-        let data = base(2026, Month::March, 15);
+        let data = base(2026, 3, 15);
         let terminal = render_to_terminal(&data, 22, 8);
         let rendered = buffer_to_string(&terminal);
         assert!(rendered.contains("15"));
@@ -101,7 +105,7 @@ mod tests {
 
     #[test]
     fn renders_month_header_when_enabled() {
-        let mut data = base(2026, Month::March, 15);
+        let mut data = base(2026, 3, 15);
         data.show_month_header = Some(Style::default());
         let terminal = render_to_terminal(&data, 22, 8);
         let rendered = buffer_to_string(&terminal);
@@ -111,7 +115,7 @@ mod tests {
 
     #[test]
     fn hides_month_header_when_none() {
-        let data = base(2026, Month::March, 15);
+        let data = base(2026, 3, 15);
         let terminal = render_to_terminal(&data, 22, 8);
         let rendered = buffer_to_string(&terminal);
         assert!(!rendered.contains("March"));
@@ -119,7 +123,7 @@ mod tests {
 
     #[test]
     fn renders_weekdays_header_when_enabled() {
-        let mut data = base(2026, Month::March, 15);
+        let mut data = base(2026, 3, 15);
         data.show_weekdays_header = Some(Style::default());
         let terminal = render_to_terminal(&data, 22, 8);
         let rendered = buffer_to_string(&terminal);
@@ -129,11 +133,8 @@ mod tests {
 
     #[test]
     fn renders_event_for_specific_day() {
-        let mut data = base(2026, Month::March, 15);
-        data.events = vec![(
-            Date::from_calendar_date(2026, Month::March, 10).unwrap(),
-            Style::default(),
-        )];
+        let mut data = base(2026, 3, 15);
+        data.events = vec![(Date::constant(2026, 3, 10), Style::default())];
         let terminal = render_to_terminal(&data, 22, 8);
         let rendered = buffer_to_string(&terminal);
         assert!(rendered.contains("10"));
@@ -141,16 +142,10 @@ mod tests {
 
     #[test]
     fn renders_multiple_events() {
-        let mut data = base(2026, Month::March, 15);
+        let mut data = base(2026, 3, 15);
         data.events = vec![
-            (
-                Date::from_calendar_date(2026, Month::March, 3).unwrap(),
-                Style::default(),
-            ),
-            (
-                Date::from_calendar_date(2026, Month::March, 20).unwrap(),
-                Style::default(),
-            ),
+            (Date::constant(2026, 3, 3), Style::default()),
+            (Date::constant(2026, 3, 20), Style::default()),
         ];
         let terminal = render_to_terminal(&data, 22, 8);
         let rendered = buffer_to_string(&terminal);
@@ -160,7 +155,7 @@ mod tests {
 
     #[test]
     fn renders_surrounding_days_when_enabled() {
-        let mut data = base(2026, Month::March, 15);
+        let mut data = base(2026, 3, 15);
         data.show_surrounding = Some(Style::default());
         let terminal = render_to_terminal(&data, 22, 8);
         let rendered = buffer_to_string(&terminal);
@@ -171,7 +166,7 @@ mod tests {
 
     #[test]
     fn with_block_title_renders() {
-        let mut data = base(2026, Month::March, 15);
+        let mut data = base(2026, 3, 15);
         data.block = Some(BlockData {
             title: Some(ratatui::text::Line::from("Calendar")),
             borders: ratatui::widgets::Borders::ALL,
@@ -184,7 +179,7 @@ mod tests {
 
     #[test]
     fn january_renders() {
-        let data = base(2026, Month::January, 1);
+        let data = base(2026, 1, 1);
         let terminal = render_to_terminal(&data, 22, 8);
         let rendered = buffer_to_string(&terminal);
         assert!(rendered.contains("1"));
@@ -193,7 +188,7 @@ mod tests {
 
     #[test]
     fn december_renders() {
-        let data = base(2026, Month::December, 31);
+        let data = base(2026, 12, 31);
         let terminal = render_to_terminal(&data, 22, 8);
         let rendered = buffer_to_string(&terminal);
         assert!(rendered.contains("31"));
@@ -201,7 +196,7 @@ mod tests {
 
     #[test]
     fn leap_february_renders_29() {
-        let mut data = base(2024, Month::February, 15);
+        let mut data = base(2024, 2, 15);
         data.show_surrounding = Some(Style::default());
         let terminal = render_to_terminal(&data, 22, 8);
         let rendered = buffer_to_string(&terminal);

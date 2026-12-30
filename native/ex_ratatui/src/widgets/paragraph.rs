@@ -25,7 +25,7 @@ pub fn render(buf: &mut Buffer, data: &ParagraphData, area: Rect) {
     }
 
     if data.scroll != (0, 0) {
-        widget = widget.scroll(data.scroll);
+        widget = widget.scroll((usize::from(data.scroll.0), usize::from(data.scroll.1)));
     }
 
     if let Some(ref block_data) = data.block {

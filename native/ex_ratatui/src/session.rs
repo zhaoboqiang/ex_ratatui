@@ -731,6 +731,11 @@ mod tests {
         session.close().unwrap();
 
         let final_bytes = session.writer.drain();
-        assert_eq!(final_bytes, b"unshipped");
+        // ratatui shows the cursor when its `Terminal` is dropped, so closing the
+        // session appends that escape sequence after the pending bytes.
+        let show_cursor: &[u8] = b"\x1b[?25h";
+        assert!(final_bytes.starts_with(b"unshipped"));
+        assert!(final_bytes.ends_with(show_cursor));
+        assert_eq!(final_bytes.len(), b"unshipped".len() + show_cursor.len());
     }
 }

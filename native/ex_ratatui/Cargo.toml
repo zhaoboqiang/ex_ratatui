@@ -11,7 +11,7 @@ crate-type = ["cdylib"]
 rustler = { version = "0.39.0", default-features = false, features = ["derive"] }
 ratatui = "0.30"
 crossterm = "0.29"
-time = "0.3"
+jiff = { version = "1.0.0", default-features = false }
 throbber-widgets-tui = "0.11"
 ratatui-textarea = "0.9"
 tui-markdown = "0.3"
@@ -32,6 +32,19 @@ windows-sys = { version = "0.59", features = [
     "Win32_Storage_FileSystem",
     "Win32_System_Console",
 ] }
+
+# The fork chain, each on branch zhaoboqiang_ex_ratatui:
+#   crossterm — upstream master plus bare modifier, lock and keypad keys reported on Windows
+#   ratatui   — upstream main, patched to that crossterm
+# The ratatui crates are patched together so every widget crate in the graph shares one
+# ratatui-core.
+[patch.crates-io]
+crossterm = { git = "https://github.com/zhaoboqiang/crossterm.git", branch = "zhaoboqiang_ex_ratatui" }
+ratatui = { git = "https://github.com/zhaoboqiang/ratatui.git", branch = "zhaoboqiang_ex_ratatui" }
+ratatui-core = { git = "https://github.com/zhaoboqiang/ratatui.git", branch = "zhaoboqiang_ex_ratatui" }
+ratatui-crossterm = { git = "https://github.com/zhaoboqiang/ratatui.git", branch = "zhaoboqiang_ex_ratatui" }
+ratatui-widgets = { git = "https://github.com/zhaoboqiang/ratatui.git", branch = "zhaoboqiang_ex_ratatui" }
+ratatui-macros = { git = "https://github.com/zhaoboqiang/ratatui.git", branch = "zhaoboqiang_ex_ratatui" }
 
 [build-dependencies]
 cc = "1"

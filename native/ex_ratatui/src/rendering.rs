@@ -383,7 +383,7 @@ fn decode_table(map: &TermMap<'_>) -> Result<TableData, Error> {
                 .map_err(|_| invalid_field("table", "highlight_spacing", "expected a string"))?;
             crate::widgets::table::parse_highlight_spacing(&s)?
         }
-        None => ratatui::widgets::HighlightSpacing::default(),
+        None => ratatui::widgets::TableHighlightSpacing::default(),
     };
 
     let block = decode_optional_block(map)?;
@@ -810,7 +810,7 @@ fn decode_calendar(map: &TermMap<'_>) -> Result<CalendarData, Error> {
 
 fn decode_calendar_events(
     map: &TermMap<'_>,
-) -> Result<Vec<(time::Date, ratatui::style::Style)>, Error> {
+) -> Result<Vec<(jiff::civil::Date, ratatui::style::Style)>, Error> {
     let Some(term) = optional_term(map, "events") else {
         return Ok(Vec::new());
     };
